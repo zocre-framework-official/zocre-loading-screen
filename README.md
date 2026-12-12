@@ -109,7 +109,7 @@ Depuis NANOS 1.174.1, le serveur envoie lui-même l'écran de chargement au joue
 loading_screen = "zocre-loading-screen"
 ```
 
-Le nom du dossier doit être exactement celui de `loading_screen`. Depuis GitHub, nommez le dossier `zocre-loading-screen`. Depuis le Vault/Store NANOS, le paquet est installé sous l'identifiant de sa page Vault : indiquez ce nom de dossier dans `loading_screen`.
+Le nom du dossier doit être exactement celui de `loading_screen`. Depuis GitHub, nommez le dossier `zocre-loading-screen`. Depuis le Vault/Store NANOS, le paquet est installé sous l'identifiant de sa page Vault : indiquez ce nom de dossier dans `loading_screen`. Le serveur ne télécharge pas l'écran de chargement tout seul : installez-le d'abord, depuis le Vault du jeu ou avec `NanosWorldServer.exe --cli install package <identifiant>` (l'identifiant figure dans l'adresse de la page Vault).
 
 Mise à jour depuis la version 0.5.2 : gardez une copie de votre `Config/config.js`, remplacez le contenu du dossier du paquet par celui de la 2.0.0, puis reportez vos réglages dans le nouveau `Config/config.js`. Le nom du dossier et `loading_screen` ne changent pas.
 
@@ -218,7 +218,7 @@ Since NANOS 1.174.1, the server sends the loading screen to the player right aft
 loading_screen = "zocre-loading-screen"
 ```
 
-The folder name must match `loading_screen` exactly. From GitHub, name the folder `zocre-loading-screen`. From the NANOS Vault/Store, the package is installed under the identifier of its Vault page: set that folder name in `loading_screen`.
+The folder name must match `loading_screen` exactly. From GitHub, name the folder `zocre-loading-screen`. From the NANOS Vault/Store, the package is installed under the identifier of its Vault page: set that folder name in `loading_screen`. The server does not download the loading screen by itself: install it first, from the in-game Vault or with `NanosWorldServer.exe --cli install package <identifier>` (the identifier is in the Vault page address).
 
 Updating from version 0.5.2: keep a copy of your `Config/config.js`, replace the content of the package folder with 2.0.0, then carry your settings over to the new `Config/config.js`. The folder name and `loading_screen` stay the same.
 
