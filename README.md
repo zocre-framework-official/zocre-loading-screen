@@ -102,20 +102,22 @@ Toute valeur invalide dans `Config/config.js` est remplacée par la valeur par d
 
 ### Installation NANOS
 
-Depuis NANOS 1.174.1, le serveur envoie lui-même l'écran de chargement au joueur juste après la vérification Steam ; d'après la documentation de nanos world, cela vaut aussi avec Steam Relay. À la première connexion, et après chaque mise à jour de l'écran, le joueur voit l'écran par défaut de nanos world le temps du téléchargement ; l'écran est ensuite gardé en cache. Placez le dossier `zocre-loading-screen` dans `Packages/` et configurez le serveur ainsi :
+Depuis NANOS 1.174.1, le serveur envoie lui-même l'écran de chargement au joueur juste après la vérification Steam ; d'après la documentation de nanos world, cela vaut aussi avec Steam Relay. À la première connexion, et après chaque mise à jour de l'écran, le joueur voit l'écran par défaut de nanos world le temps du téléchargement ; l'écran est ensuite gardé en cache. Placez le dossier du paquet dans `Packages/` et indiquez son nom dans `Config.toml` :
 
 ```toml
 [game]
 loading_screen = "zocre-loading-screen"
 ```
 
-Mise à jour depuis la version 0.5.2 : le paquet porte désormais le nom `zocre-loading-screen`. Gardez une copie de votre ancien `Config/config.js`, retirez l'ancien dossier du paquet de `Packages/`, ajoutez le dossier `zocre-loading-screen`, changez `loading_screen` dans `Config.toml`, puis reportez vos réglages dans le nouveau `Config/config.js`.
+Le nom du dossier doit être exactement celui de `loading_screen`. Depuis GitHub, nommez le dossier `zocre-loading-screen`. Depuis le Vault/Store NANOS, le paquet est installé sous l'identifiant de sa page Vault : indiquez ce nom de dossier dans `loading_screen`.
+
+Mise à jour depuis la version 0.5.2 : gardez une copie de votre `Config/config.js`, remplacez le contenu du dossier du paquet par celui de la 2.0.0, puis reportez vos réglages dans le nouveau `Config/config.js`. Le nom du dossier et `loading_screen` ne changent pas.
 
 ### Liens officiels
 
 - Discord officiel : https://discord.gg/Ey4dn4Cbqj
 - GitHub officiel : https://github.com/zocre-framework-official/zocre-loading-screen
-- Vault / Store NANOS : https://nanos-world.com/store/packages/zocre-loading-screen
+- Vault / Store NANOS : https://nanos-world.com/store/packages/ncore-loading-screen
 - Soutenir ZOcre / Ko-fi : https://ko-fi.com/zocreframework
 
 Dans le loading screen, cliquer sur ces entrées copie l'URL dans le presse-papiers au lieu de naviguer dans le WebUI CEF.
@@ -209,20 +211,22 @@ Any invalid value in `Config/config.js` is replaced by its default, without bloc
 
 ### NANOS installation
 
-Since NANOS 1.174.1, the server sends the loading screen to the player right after Steam validation; according to the nanos world documentation, this also applies with Steam Relay. On the first connection, and after each update of the screen, the player sees the nanos world default screen while it downloads; the screen is then cached. Put the `zocre-loading-screen` folder in `Packages/` and configure the server as follows:
+Since NANOS 1.174.1, the server sends the loading screen to the player right after Steam validation; according to the nanos world documentation, this also applies with Steam Relay. On the first connection, and after each update of the screen, the player sees the nanos world default screen while it downloads; the screen is then cached. Put the package folder in `Packages/` and set its name in `Config.toml`:
 
 ```toml
 [game]
 loading_screen = "zocre-loading-screen"
 ```
 
-Updating from version 0.5.2: the package is now named `zocre-loading-screen`. Keep a copy of your old `Config/config.js`, remove the old package folder from `Packages/`, add the `zocre-loading-screen` folder, change `loading_screen` in `Config.toml`, then carry your settings over to the new `Config/config.js`.
+The folder name must match `loading_screen` exactly. From GitHub, name the folder `zocre-loading-screen`. From the NANOS Vault/Store, the package is installed under the identifier of its Vault page: set that folder name in `loading_screen`.
+
+Updating from version 0.5.2: keep a copy of your `Config/config.js`, replace the content of the package folder with 2.0.0, then carry your settings over to the new `Config/config.js`. The folder name and `loading_screen` stay the same.
 
 ### Official links
 
 - Official Discord: https://discord.gg/Ey4dn4Cbqj
 - Official GitHub: https://github.com/zocre-framework-official/zocre-loading-screen
-- NANOS Vault / Store: https://nanos-world.com/store/packages/zocre-loading-screen
+- NANOS Vault / Store: https://nanos-world.com/store/packages/ncore-loading-screen
 - Support ZOcre / Ko-fi: https://ko-fi.com/zocreframework
 
 Inside the loading screen, clicking these entries copies the URL to the clipboard instead of navigating the CEF WebUI.

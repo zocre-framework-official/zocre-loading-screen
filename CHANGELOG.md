@@ -4,7 +4,7 @@
 
 ### 2.0.0 — 2026-12-12
 
-- nom du paquet : `zocre-loading-screen` (dossier `Packages/zocre-loading-screen`, `loading_screen = "zocre-loading-screen"` dans `Config.toml`, page Vault/Store du même nom) ;
+- nom de dossier conseillé depuis GitHub : `zocre-loading-screen` ; sur le Vault/Store NANOS, la 2.0.0 est publiée sur la page habituelle du paquet, sous son identifiant d'origine (le nom du dossier doit toujours correspondre à `loading_screen`) ;
 - barre de chargement sur toute la largeur de l'écran ;
 - musique activée par défaut, avec quatre pistes livrées (MP3 et OGG), lues dans un ordre aléatoire qui ne recommence pas par la même piste ;
 - mini-player : bouton « Suivant » et titre de la piste qui défile ; un clic sur le titre copie le lien de la chaîne de l'artiste ;
@@ -34,7 +34,7 @@
 
 ### 2.0.0 — 2026-12-12
 
-- package name: `zocre-loading-screen` (`Packages/zocre-loading-screen` folder, `loading_screen = "zocre-loading-screen"` in `Config.toml`, Vault/Store page of the same name);
+- recommended folder name from GitHub: `zocre-loading-screen`; on the NANOS Vault/Store, 2.0.0 is published on the package's usual page, under its original identifier (the folder name must always match `loading_screen`);
 - loading bar across the full width of the screen;
 - music enabled by default, with four bundled tracks (MP3 and OGG), played in a shuffled order that never starts twice with the same track;
 - mini-player: "Next" button and scrolling track title; a click on the title copies the artist's channel link;
