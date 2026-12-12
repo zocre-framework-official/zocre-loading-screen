@@ -15,8 +15,7 @@ window.ZOCRE_LOADING_USER_CONFIG = Object.freeze({
     // Branding
     brand: {
         fallbackServerName: "ZOcre",
-        showServerDescription: true,
-        showZOcreControlBranding: true
+        showServerDescription: true
     },
 
     // Theme
@@ -50,19 +49,27 @@ window.ZOCRE_LOADING_USER_CONFIG = Object.freeze({
 
     // Music
     music: {
-        enabled: false,
-        mode: "youtube", // file | url | youtube
+        enabled: true,
+        mode: "file", // file | url | youtube
         volume: 0.60,    // 0.00 - 1.00
         loopPlaylist: true,
-        shuffle: false,
+        shuffle: true,
 
         controls: {
             show: true,
             keyboard: true
         },
 
-        // file mode: local files under assets/media/; .ogg and .webm only.
-        files: [],
+        // file mode: add local .ogg, .webm or .mp3 files under assets/media/ to extend the playlist.
+        files: ["assets/media/horizon-z.ogg", "assets/media/always.mp3", "assets/media/minuit.mp3", "assets/media/52-st.mp3"],
+        // Track line shown under the music controls, one entry per file or URL above: title (required), artist, link.
+        // link (optional, HTTPS): artist channel; a click on the track line copies it (the engine opens no browser here).
+        trackMetadata: {
+            "assets/media/always.mp3": { title: "Always", artist: "Nolic", link: "https://www.youtube.com/channel/UCz2Jmprabs7v08UmUU0csww/videos" },
+            "assets/media/horizon-z.ogg": { title: "Horizon Z", artist: "Nolic", link: "https://www.youtube.com/channel/UCz2Jmprabs7v08UmUU0csww/videos" },
+            "assets/media/minuit.mp3": { title: "Minuit", artist: "Nolic", link: "https://www.youtube.com/channel/UCz2Jmprabs7v08UmUU0csww/videos" },
+            "assets/media/52-st.mp3": { title: "52 sT", artist: "Nolic", link: "https://www.youtube.com/channel/UCz2Jmprabs7v08UmUU0csww/videos" }
+        },
 
         // url mode: direct HTTPS audio URLs; OGG/WebM recommended for NANOS CEF.
         urls: [],
@@ -83,6 +90,26 @@ window.ZOCRE_LOADING_USER_CONFIG = Object.freeze({
         showTimeline: true,
         showTips: true,
         tipIntervalMs: 9000
+    },
+
+    // Notices
+    // shaders: message above the progress bar, shown only while NANOS compiles shaders.
+    // phase: title and line centered at the top of the screen, above the logo.
+    // Leave a text empty to use Languages/<code>.js. A text may also be one entry per language: { fr: "…", en: "…" }.
+    // In texts, {game} is replaced by gameName and {phase} by phase.name.
+    notices: {
+        gameName: "", // empty: server name fallback (brand.fallbackServerName)
+        shaders: {
+            show: true,
+            title: "",
+            text: ""
+        },
+        phase: {
+            show: false,
+            name: "Alpha", // e.g. Alpha, Bêta, Accès anticipé
+            title: "",
+            text: ""
+        }
     },
 
     // Leave empty to use tips from Languages/<code>.js.

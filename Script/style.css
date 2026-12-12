@@ -16,6 +16,8 @@
     --overlay-strength: 0.72;
     --safe-x: clamp(30px, 4.7vw, 90px);
     --safe-y: clamp(28px, 5vh, 58px);
+    --wordmark-width: clamp(210px, 14vw, 310px);
+    --wordmark-max-height: 124px;
 }
 
 * {
@@ -80,6 +82,7 @@ body {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center top;
     opacity: 0;
 }
 
@@ -95,7 +98,8 @@ body {
 }
 
 .background-layer {
-    background-position: center;
+    /* Aligné par le haut : sur un écran plus large que 16:9, le logo du fond reste entier (le bas est rogné). */
+    background-position: center top;
     background-size: cover;
     transform: scale(1.015);
     transition: opacity 1.2s ease, transform 9s linear;
@@ -126,7 +130,7 @@ body {
 
 .background-grain {
     z-index: 4;
-    opacity: 0.17;
+    opacity: 0;
     pointer-events: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
     mix-blend-mode: soft-light;
@@ -150,20 +154,77 @@ body {
 
 .header-wordmark {
     position: absolute;
-    top: clamp(24px, 4vh, 44px);
+    /* Sous le lecteur de musique, ligne du titre de la piste comprise, quelle que soit la taille d'écran. */
+    top: calc(clamp(20px, 2.4vh, 32px) + 72px);
     right: var(--safe-x);
     z-index: 18;
     display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
     pointer-events: none;
+}
+
+/* Drapeaux de langue, centrés sous le cœur visible du logo (même ancrage que le lecteur de musique). */
+.language-switch {
+    display: inline-flex;
+    gap: 8px;
+    /* Logo ZOcre (PNG 1774×887) : le dessin s'arrête à 67,9 % de sa hauteur affichée (largeur affichée / 2) : 6 px sous le dessin, à toutes les tailles. */
+    margin-top: calc(min(var(--wordmark-width), calc(var(--wordmark-max-height) * 2)) * -0.1607 + 6px);
+    margin-right: calc(min(var(--wordmark-width), calc(var(--wordmark-max-height) * 2)) * 0.5);
+    transform: translateX(50%);
+    pointer-events: auto;
+}
+
+.language-flag {
+    position: relative;
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 5px;
+    background: rgba(5, 10, 16, 0.48);
+    backdrop-filter: blur(10px);
+    opacity: 0.6;
+    cursor: pointer;
+    transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.language-flag img {
+    display: block;
+    width: 30px;
+    height: 20px;
+    border-radius: 2px;
+}
+
+.language-flag:hover,
+.language-flag:focus-visible {
+    border-color: rgba(23, 192, 228, 0.62);
+    background: rgba(23, 192, 228, 0.12);
+    opacity: 1;
+    outline: none;
+}
+
+.language-flag.is-active {
+    opacity: 1;
+}
+
+.language-flag.is-active::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: -5px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(23, 192, 228, 0.7);
 }
 
 .header-wordmark-logo {
     display: block;
-    width: clamp(210px, 14vw, 310px);
+    width: var(--wordmark-width);
     height: auto;
-    max-height: 124px;
+    max-height: var(--wordmark-max-height);
     object-fit: contain;
     object-position: right center;
     opacity: 1;
@@ -208,10 +269,93 @@ body {
 }
 
 .status {
+    --status-text-size: clamp(14px, 1vw, 17px);
     position: absolute;
     left: var(--safe-x);
     bottom: var(--safe-y);
-    width: min(920px, calc(100vw - (var(--safe-x) * 2)));
+    right: var(--safe-x);
+    width: auto;
+    isolation: isolate;
+}
+
+.status::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -22px -26px -9px;
+    background: rgba(38, 38, 40, 0.36);
+    backdrop-filter: blur(5px) saturate(0.9);
+    mask-image:
+        linear-gradient(to right,
+            transparent, rgba(0, 0, 0, 0.08) 12px, rgba(0, 0, 0, 0.45) 27px,
+            rgba(0, 0, 0, 0.82) 55px, #000 96px, #000 calc(100% - 96px),
+            rgba(0, 0, 0, 0.82) calc(100% - 55px), rgba(0, 0, 0, 0.45) calc(100% - 27px),
+            rgba(0, 0, 0, 0.08) calc(100% - 12px), transparent),
+        linear-gradient(to bottom,
+            transparent, rgba(0, 0, 0, 0.10) 6px, rgba(0, 0, 0, 0.75) 18px, #000 30px,
+            #000 calc(100% - 16px), rgba(0, 0, 0, 0.45) calc(100% - 7px), transparent);
+    mask-composite: intersect;
+    pointer-events: none;
+}
+
+.status {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.90), 0 0 3px rgba(0, 0, 0, 0.62);
+}
+
+.notice-block {
+    margin-bottom: 18px;
+}
+
+.notice-title {
+    display: block;
+    font-size: var(--status-text-size);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.notice-text {
+    margin: 6px 0 0;
+    color: #d3dee9;
+    font-size: clamp(11px, 0.82vw, 14px);
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+}
+
+/* Phase du jeu (Alpha…) : titre et phrase centrés tout en haut, au-dessus du logo du fond, une ligne chacun. */
+.phase-notice {
+    position: absolute;
+    z-index: 2;
+    top: clamp(6px, 1vh, 16px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    width: max-content;
+    max-width: calc(100vw - 2 * (var(--safe-x) + 270px));
+    padding: 4px 22px 6px;
+    border-radius: 4px;
+    background: rgba(38, 38, 40, 0.42);
+    backdrop-filter: blur(5px) saturate(0.9);
+    text-align: center;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.90), 0 0 3px rgba(0, 0, 0, 0.62);
+    pointer-events: none;
+}
+
+.phase-title {
+    color: #8cecff;
+    font-size: clamp(34px, 2.6vw, 100px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.phase-text {
+    color: #e1ebf6;
+    font-size: clamp(11px, 0.9vw, 34px);
+    line-height: 1.35;
+    letter-spacing: 0.01em;
 }
 
 .status-head {
@@ -228,8 +372,8 @@ body {
 }
 
 .stage-name {
-    color: var(--accent);
-    font-size: 9px;
+    color: #8cecff;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.24em;
 }
@@ -240,7 +384,7 @@ body {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: clamp(14px, 1vw, 17px);
+    font-size: var(--status-text-size);
     font-weight: 550;
     letter-spacing: 0.01em;
 }
@@ -257,10 +401,10 @@ body {
 
 .progress-track {
     position: relative;
-    height: 2px;
+    height: 3px;
     margin-top: 15px;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.17);
+    background: rgba(255, 255, 255, 0.25);
 }
 
 .progress-fill {
@@ -294,8 +438,8 @@ body {
     justify-content: space-between;
     gap: 24px;
     margin-top: 9px;
-    color: rgba(219, 229, 241, 0.52);
-    font-size: 9px;
+    color: #e1ebf6;
+    font-size: 10px;
     letter-spacing: 0.045em;
 }
 
@@ -335,8 +479,8 @@ body {
     position: relative;
     min-width: 0;
     padding-top: 15px;
-    color: rgba(219, 229, 241, 0.40);
-    font-size: 8px;
+    color: #edf2f6;
+    font-size: 9px;
     font-weight: 550;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -361,14 +505,14 @@ body {
     display: block;
     min-height: 11px;
     margin-top: 4px;
-    color: var(--accent);
-    font-size: 8px;
+    color: #8cecff;
+    font-size: 9px;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.05em;
 }
 
 .stage-timeline li.is-done {
-    color: rgba(232, 240, 249, 0.62);
+    color: #e1ebf6;
 }
 
 .stage-timeline li.is-done i {
@@ -393,24 +537,25 @@ body {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-top: 16px;
-    color: rgba(211, 222, 235, 0.52);
-    font-size: 9px;
+    margin-top: 8px;
+    padding-bottom: 16px;
+    color: #e1ebf6;
+    font-size: var(--status-text-size);
     letter-spacing: 0.035em;
 }
 
 .tip-label {
-    color: var(--accent);
-    font-size: 7px;
+    color: #8cecff;
+    font-size: inherit;
+    line-height: 1.2;
     font-weight: 800;
     letter-spacing: 0.16em;
 }
 
 #tipText {
     min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
     opacity: 1;
     transition: opacity 160ms ease;
 }
@@ -419,15 +564,19 @@ body {
     opacity: 0;
 }
 
-body[data-stage="9"] .progress-fill {
+body[data-stage="Finishing"] .progress-fill {
     background: linear-gradient(90deg, #17C0E4, #2AC9E8);
 }
 
 .audio-controls {
     position: absolute;
     z-index: 12;
-    right: var(--safe-x);
-    bottom: calc(var(--safe-y) + 42px);
+    /* Logo ZOcre (PNG 1774×887) : dessin visible centré à la moitié de la largeur ; object-fit limite aussi sa largeur. */
+    --audio-anchor-right: calc(var(--safe-x) + min(var(--wordmark-width), calc(var(--wordmark-max-height) * 2)) * 0.5);
+    right: var(--audio-anchor-right);
+    transform: translateX(min(50%, calc(var(--audio-anchor-right) - var(--safe-x))));
+    top: clamp(20px, 2.4vh, 32px);
+    bottom: auto;
     display: grid;
     justify-items: center;
     gap: 5px;
@@ -443,6 +592,75 @@ body[data-stage="9"] .progress-fill {
     display: inline-flex;
     align-items: center;
     gap: 7px;
+}
+
+.audio-track {
+    /* Le rang de commandes fixe la largeur ; le cadre grandit seulement vers le bas. */
+    width: 0;
+    min-width: 100%;
+    overflow: hidden;
+    padding-top: 5px;
+    border-top: 1px solid rgba(23, 192, 228, 0.16);
+    color: rgba(231, 239, 248, 0.76);
+    font-size: 10px;
+    line-height: 18px;
+}
+
+.audio-track-scroll {
+    display: flex;
+    width: 200%;
+    animation: audio-track-scroll 18s linear infinite;
+}
+
+/* Piste reliée à la chaîne de l'artiste : un clic copie le lien. */
+.audio-track.has-link {
+    cursor: pointer;
+}
+
+.audio-track.has-link:hover,
+.audio-track.has-link:focus-visible {
+    color: rgba(244, 248, 253, 0.96);
+}
+
+.audio-track.has-link:focus-visible {
+    outline: 1px solid rgba(23, 192, 228, 0.7);
+    outline-offset: 2px;
+}
+
+.audio-track-youtube {
+    display: inline-block;
+    width: 15px;
+    height: 11px;
+    margin-left: 3px;
+    vertical-align: -1px;
+}
+
+.audio-track-label {
+    flex: 0 0 50%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-right: 18px;
+    white-space: nowrap;
+}
+
+@keyframes audio-track-scroll {
+    0%, 18% { transform: translateX(0); }
+    82%, 100% { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .audio-track-scroll {
+        width: 100%;
+        animation: none !important;
+        transform: none !important;
+    }
+
+    .audio-track-label {
+        flex-basis: 100%;
+        padding-right: 0;
+    }
+
+    #musicTrackRepeat { display: none; }
 }
 
 .audio-button {
@@ -468,6 +686,14 @@ body[data-stage="9"] .progress-fill {
 
 .audio-toggle {
     color: var(--accent);
+}
+
+.audio-next {
+    width: auto;
+    padding: 0 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .audio-volume {
@@ -498,46 +724,15 @@ body[data-stage="9"] .progress-fill {
     color: rgba(255, 116, 116, 0.92);
 }
 
-.ecosystem-signature {
-    position: absolute;
-    right: var(--safe-x);
-    bottom: var(--safe-y);
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    color: rgba(229, 237, 247, 0.58);
-    text-transform: uppercase;
-    pointer-events: none;
-}
-
-.ecosystem-signature-copy {
-    display: grid;
-    gap: 3px;
-}
-
-.ecosystem-signature-copy strong {
-    color: rgba(245, 249, 255, 0.82);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
-}
-
-.ecosystem-signature-copy small {
-    color: rgba(190, 204, 222, 0.44);
-    font-size: 7px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-}
-
 @media (min-width: 2200px) {
     :root {
         --safe-x: clamp(90px, 4vw, 150px);
         --safe-y: clamp(52px, 4vh, 96px);
     }
 
-    .header-wordmark-logo {
-        width: clamp(190px, 8vw, 260px);
-        max-height: 120px;
+    :root {
+        --wordmark-width: clamp(190px, 8vw, 260px);
+        --wordmark-max-height: 120px;
     }
 
     .hero {
@@ -554,9 +749,6 @@ body[data-stage="9"] .progress-fill {
         font-size: clamp(15px, 0.72vw, 21px);
     }
 
-    .status {
-        width: min(1120px, 50vw);
-    }
 }
 
 @media (min-aspect-ratio: 21/9) and (min-width: 1600px) {
@@ -565,9 +757,6 @@ body[data-stage="9"] .progress-fill {
         width: min(900px, 46vw);
     }
 
-    .status {
-        width: min(980px, 46vw);
-    }
 }
 
 @media (max-width: 1280px) {
@@ -575,8 +764,8 @@ body[data-stage="9"] .progress-fill {
         --safe-x: clamp(28px, 4vw, 56px);
     }
 
-    .header-wordmark-logo {
-        width: clamp(128px, 12vw, 168px);
+    :root {
+        --wordmark-width: clamp(128px, 12vw, 168px);
     }
 
     .hero {
@@ -584,14 +773,7 @@ body[data-stage="9"] .progress-fill {
         width: min(700px, 70vw);
     }
 
-    .status {
-        width: min(820px, calc(100vw - (var(--safe-x) * 2)));
-    }
 
-    .audio-controls {
-        top: clamp(78px, 10vh, 98px);
-        bottom: auto;
-    }
 }
 
 @media (max-height: 800px) {
@@ -599,9 +781,9 @@ body[data-stage="9"] .progress-fill {
         --safe-y: 20px;
     }
 
-    .header-wordmark-logo {
-        width: clamp(118px, 9vw, 154px);
-        max-height: 72px;
+    :root {
+        --wordmark-width: clamp(118px, 9vw, 154px);
+        --wordmark-max-height: 72px;
     }
 
     .hero {
@@ -633,9 +815,6 @@ body[data-stage="9"] .progress-fill {
         margin-top: 10px;
     }
 
-    .audio-controls {
-        bottom: 58px;
-    }
 }
 
 @media (max-width: 900px) {
@@ -644,8 +823,7 @@ body[data-stage="9"] .progress-fill {
         --safe-y: 28px;
     }
 
-    .hero,
-    .status {
+    .hero {
         width: calc(100vw - 60px);
     }
 
@@ -653,16 +831,6 @@ body[data-stage="9"] .progress-fill {
         top: clamp(115px, 23vh, 210px);
     }
 
-    .audio-controls {
-        top: 82px;
-        right: 30px;
-        bottom: auto;
-    }
-
-    .ecosystem-signature {
-        right: 30px;
-        bottom: 28px;
-    }
 
     .stage-timeline li {
         font-size: 7px;
@@ -675,12 +843,11 @@ body[data-stage="9"] .progress-fill {
         --safe-y: 22px;
     }
 
-    .header-wordmark-logo {
-        width: 126px;
+    :root {
+        --wordmark-width: 126px;
     }
 
-    .hero,
-    .status {
+    .hero {
         width: calc(100vw - 44px);
     }
 
@@ -704,16 +871,13 @@ body[data-stage="9"] .progress-fill {
         display: none;
     }
 
-    .tip-line,
-    .ecosystem-signature {
+    .tip-line {
         display: none;
     }
 
     .audio-controls {
-        top: 72px;
-        right: 22px;
-        transform: scale(0.92);
-        transform-origin: right top;
+        transform: translateX(50%) scale(0.92);
+        transform-origin: center top;
     }
 }
 
@@ -723,8 +887,7 @@ body[data-stage="9"] .progress-fill {
     }
 
     .hero-description,
-    .tip-line,
-    .ecosystem-signature {
+    .tip-line {
         display: none;
     }
 
@@ -740,10 +903,6 @@ body[data-stage="9"] .progress-fill {
         padding-top: 12px;
     }
 
-    .audio-controls {
-        top: 60px;
-        bottom: auto;
-    }
 }
 
 @media (max-aspect-ratio: 4/3) and (max-width: 900px) {
@@ -814,5 +973,17 @@ body[data-stage="9"] .progress-fill {
         font-size: 7px;
         gap: 7px;
         padding: 4px 8px;
+    }
+}
+
+@media (max-height: 800px) {
+    .status {
+        bottom: 50px;
+    }
+}
+
+@media (max-height: 620px) {
+    .status {
+        bottom: 36px;
     }
 }

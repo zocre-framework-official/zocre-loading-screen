@@ -2,6 +2,23 @@
 
 ## Français
 
+### 2.0.0 — 2026-12-12
+
+- nom du paquet : `zocre-loading-screen` (dossier `Packages/zocre-loading-screen`, `loading_screen = "zocre-loading-screen"` dans `Config.toml`, page Vault/Store du même nom) ;
+- barre de chargement sur toute la largeur de l'écran ;
+- musique activée par défaut, avec quatre pistes livrées (MP3 et OGG), lues dans un ordre aléatoire qui ne recommence pas par la même piste ;
+- mini-player : bouton « Suivant » et titre de la piste qui défile ; un clic sur le titre copie le lien de la chaîne de l'artiste ;
+- deux drapeaux sous le logo pour passer l'écran en français ou en anglais ; le choix est gardé d'une connexion à l'autre ;
+- messages du moteur NANOS (connexion, téléchargement…) réécrits dans la langue de l'écran ;
+- avis « Compilation des shaders » au-dessus de la barre, affiché seulement pendant cette étape ;
+- bandeau de phase du jeu (Alpha, Bêta…) en haut de l'écran, à activer dans `Config/config.js` (`notices.phase`) ;
+- barre de chargement sur un fond adouci, textes plus lisibles ;
+- configuration : chaque réglage nouveau est contrôlé ; une valeur invalide reprend sa valeur par défaut ;
+- étapes de chargement lues par leur nom NANOS, y compris la file d'attente du serveur et la récupération des assets chargés : la frise affiche la bonne étape ;
+- pourcentage et barre principale cohérents avec la frise : ils avancent sur toute la connexion au lieu de repartir de 0 à chaque étape ; l'étape active garde son pourcentage NANOS réel ;
+- installation documentée pour NANOS 1.174.1 (écran envoyé par le serveur) ;
+- musique en mode fichier de nouveau fonctionnelle depuis que NANOS 1.174.1 ouvre l'écran comme fichier local ; YouTube, refusé dans ce cas, passe automatiquement aux fichiers puis aux adresses configurés.
+
 ### 0.5.2 — 2026-11-01
 
 - identité affichée ZOcre et logo Framework transparent ;
@@ -14,6 +31,23 @@
 ---
 
 ## English
+
+### 2.0.0 — 2026-12-12
+
+- package name: `zocre-loading-screen` (`Packages/zocre-loading-screen` folder, `loading_screen = "zocre-loading-screen"` in `Config.toml`, Vault/Store page of the same name);
+- loading bar across the full width of the screen;
+- music enabled by default, with four bundled tracks (MP3 and OGG), played in a shuffled order that never starts twice with the same track;
+- mini-player: "Next" button and scrolling track title; a click on the title copies the artist's channel link;
+- two flags under the logo switch the screen between French and English; the choice is remembered between connections;
+- NANOS engine messages (connection, download…) rewritten in the screen language;
+- "Shader Compilation" notice above the bar, shown only during that stage;
+- game phase banner (Alpha, Beta…) at the top of the screen, enabled in `Config/config.js` (`notices.phase`);
+- loading bar on a softened background, more readable texts;
+- configuration: every new setting is checked; an invalid value falls back to its default;
+- loading stages read by their NANOS name, including the server queue and the loaded-assets fetch: the timeline shows the right stage;
+- main percentage and bar consistent with the timeline: they move forward over the whole connection instead of restarting from 0 at every stage; the active stage keeps its real NANOS percentage;
+- installation documented for NANOS 1.174.1 (screen sent by the server);
+- file-mode music works again now that NANOS 1.174.1 opens the screen as a local file; YouTube, refused in that case, automatically switches to the configured files, then addresses.
 
 ### 0.5.2 — 2026-11-01
 

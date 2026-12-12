@@ -2,11 +2,11 @@
 
 Copyright © 2026 Gosse Nicolas (Boubeur). All Rights Reserved.
 
-**Package:** `ncore-loading-screen`
+**Package:** `zocre-loading-screen`
 
 ## Français
 
-`ncore-loading-screen` est un composant officiel ZOcre Framework de type NANOS `loading-screen`.
+`zocre-loading-screen` est un composant officiel ZOcre Framework de type NANOS `loading-screen`.
 
 Son utilisation est régie par `LICENSE.md` sous **ZOcre Proprietary Package License 1.1**.
 
@@ -22,7 +22,7 @@ Les composants tiers éventuels restent soumis à leurs propres licences et ment
 
 ## English
 
-`ncore-loading-screen` is an official ZOcre Framework component of NANOS type `loading-screen`.
+`zocre-loading-screen` is an official ZOcre Framework component of NANOS type `loading-screen`.
 
 Its use is governed by `LICENSE.md` under **ZOcre Proprietary Package License 1.1**.
 

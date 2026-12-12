@@ -2,11 +2,11 @@
 
 Copyright © 2026 Gosse Nicolas (Boubeur). All Rights Reserved.
 
-**Package:** `ncore-loading-screen`
+**Package:** `zocre-loading-screen`
 
 ## Français
 
-Sauf mention explicite contraire, le code, la documentation, les textes, designs, assets et autres éléments originaux ZOcre de `ncore-loading-screen` sont protégés par le droit d'auteur et appartiennent à Gosse Nicolas.
+Sauf mention explicite contraire, le code, la documentation, les textes, designs, assets et autres éléments originaux ZOcre de `zocre-loading-screen` sont protégés par le droit d'auteur et appartiennent à Gosse Nicolas.
 
 Les droits d'utilisation, de modification privée, de distribution et les restrictions applicables sont définis exclusivement par `LICENSE.md`.
 
@@ -14,7 +14,7 @@ Les composants tiers restent la propriété de leurs titulaires respectifs et de
 
 ## English
 
-Unless explicitly stated otherwise, the original ZOcre code, documentation, text, designs, assets and other original materials in `ncore-loading-screen` are protected by copyright and owned by Gosse Nicolas.
+Unless explicitly stated otherwise, the original ZOcre code, documentation, text, designs, assets and other original materials in `zocre-loading-screen` are protected by copyright and owned by Gosse Nicolas.
 
 Permissions for use, private modification, distribution and applicable restrictions are governed exclusively by `LICENSE.md`.
 

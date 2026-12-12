@@ -24,12 +24,21 @@
     </div>
 
     <main class="loading-screen">
+        <div id="phaseNotice" class="phase-notice" hidden>
+            <strong id="phaseNoticeTitle" class="phase-title"></strong>
+            <span id="phaseNoticeText" class="phase-text"></span>
+        </div>
+
         <header class="header">
             <div class="header-wordmark" aria-label="ZOcre Framework">
                 <img
                     class="header-wordmark-logo"
                     src="assets/branding/zocre-framework.png"
                     alt="ZOcre Framework">
+                <div id="languageSwitch" class="language-switch" role="group" aria-label="Langue de l'écran de chargement">
+                    <button type="button" class="language-flag" data-language="fr" title="Français" aria-pressed="false"><img src="assets/branding/flag-fr.png" alt="Français"></button>
+                    <button type="button" class="language-flag" data-language="en" title="English" aria-pressed="false"><img src="assets/branding/flag-en.png" alt="English"></button>
+                </div>
             </div>
         </header>
 
@@ -40,6 +49,11 @@
         </section>
 
         <section class="status" aria-live="polite">
+            <div id="shaderNotice" class="notice-block" hidden>
+                <strong id="shaderNoticeTitle" class="notice-title">Shader Compilation</strong>
+                <p id="shaderNoticeText" class="notice-text"></p>
+            </div>
+
             <div class="status-head">
                 <div class="status-copy">
                     <span id="stageName" class="stage-name">INITIALIZING</span>
@@ -76,19 +90,18 @@
         <div id="audioControls" class="audio-controls" aria-label="Music controls">
             <div class="audio-control-row">
                 <button id="musicToggle" class="audio-button audio-toggle" type="button" aria-label="Pause music">Ⅱ</button>
+                <button id="musicNext" class="audio-button audio-next" type="button" aria-label="Piste suivante" title="Piste suivante"><span aria-hidden="true">&#9197;</span><span id="musicNextLabel">Suivant</span></button>
                 <button id="volumeDown" class="audio-button" type="button" aria-label="Decrease volume">−</button>
                 <span id="volumeValue" class="audio-volume">60%</span>
                 <button id="volumeUp" class="audio-button" type="button" aria-label="Increase volume">+</button>
-                <span id="audioState" class="audio-state" hidden>READY</span>
+            </div>
+            <div id="musicTrack" class="audio-track" aria-live="polite" aria-atomic="true" hidden>
+                <div class="audio-track-scroll">
+                    <span id="musicTrackLabel" class="audio-track-label"></span>
+                    <span id="musicTrackRepeat" class="audio-track-label" aria-hidden="true"></span>
+                </div>
             </div>
         </div>
-
-        <aside id="zocreControlBrand" class="ecosystem-signature" aria-label="ZOcre Control">
-            <span class="ecosystem-signature-copy">
-                <strong>ZOCRE CONTROL</strong>
-                <small id="zocreControlSubtitle">INSTALLATION · MANAGEMENT · NANOS</small>
-            </span>
-        </aside>
 
         <nav id="officialLinks" class="official-links" aria-label="Official ZOcre links">
             <button id="officialDiscordLink" type="button">Official Discord</button>
@@ -99,6 +112,7 @@
 
     <script src="Config/config.js"></script>
     <script src="Script/config-runtime.js"></script>
+    <script src="Script/nanos-messages.js"></script>
     <script src="Script/app.js"></script>
 </body>
 </html>

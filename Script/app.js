@@ -9,6 +9,11 @@
 
     const config = window.ZOCRE_LOADING_CONFIG || {};
 
+    // NANOS 1.174.1+ opens the loading screen as a local file (file://): fetch() cannot
+    // read local files there, and YouTube refuses to play without an HTTP referrer
+    // (error 153). Older NANOS served it over HTTP, where both work.
+    const IS_LOCAL_FILE_PAGE = window.location.protocol === "file:";
+
     const INTERNAL_FALLBACK = Object.freeze({
         code: "en",
         htmlLang: "en",
@@ -28,8 +33,6 @@
             officialLinkCopiedLabel: "Link copied",
             officialLinkCopyFailedLabel: "Copy failed",
             infoLabel: "INFO",
-            controlAria: "ZOcre Control",
-            controlSubtitle: "INSTALLATION · MANAGEMENT · NANOS",
             productSubtitle: "FRAMEWORK · NANOS",
             musicStateIdle: "READY",
             musicStatePlaying: "PLAYING",
@@ -53,30 +56,42 @@
         preview: Object.freeze({
             primary: "Loading assets",
             secondary: "Preparing the environment"
+        }),
+        notices: Object.freeze({
+            shadersTitle: "Shader Compilation",
+            shadersText: "The shaders are currently being compiled to improve performance: when you first launch the game or after a game or graphics driver update, this process may take several minutes. Please be patient and do not close the game.",
+            phaseName: "Alpha",
+            phaseTitle: "{phase} version",
+            phaseText: "The game is still in development: bugs may occur. Thank you for your patience."
         })
     });
 
-    const Stage = Object.freeze({
-        None: 0,
-        Connecting: 1,
-        Fetching: 2,
-        Validating: 3,
-        Downloading: 4,
-        LoadingAssets: 5,
-        LoadingLevel: 6,
-        LoadingEntities: 7,
-        CompilingShaders: 8,
-        Finishing: 9
-    });
+    // Order of EClientLoadingStage in the NANOS 1.174.1 client. NANOS also sends the
+    // stage name (8th UpdateScreen argument, since 1.172.0): the name is authoritative,
+    // the number is only a fallback because NANOS renumbers when it adds a stage.
+    const NANOS_STAGE_ORDER = Object.freeze([
+        "None",
+        "Connecting",
+        "Held",
+        "Fetching",
+        "Validating",
+        "Downloading",
+        "FetchingLoadedAssets",
+        "LoadingAssets",
+        "LoadingLevel",
+        "LoadingEntities",
+        "CompilingShaders",
+        "Finishing"
+    ]);
 
     const stageDefinitions = Object.freeze([
-        { key: "connection", start: Stage.Connecting, end: Stage.Validating },
-        { key: "download", start: Stage.Downloading, end: Stage.Downloading },
-        { key: "assets", start: Stage.LoadingAssets, end: Stage.LoadingAssets },
-        { key: "level", start: Stage.LoadingLevel, end: Stage.LoadingLevel },
-        { key: "entities", start: Stage.LoadingEntities, end: Stage.LoadingEntities },
-        { key: "shaders", start: Stage.CompilingShaders, end: Stage.CompilingShaders },
-        { key: "finishing", start: Stage.Finishing, end: Stage.Finishing }
+        { key: "connection", stages: Object.freeze(["Connecting", "Held", "Fetching", "Validating"]) },
+        { key: "download", stages: Object.freeze(["Downloading"]) },
+        { key: "assets", stages: Object.freeze(["FetchingLoadedAssets", "LoadingAssets"]) },
+        { key: "level", stages: Object.freeze(["LoadingLevel"]) },
+        { key: "entities", stages: Object.freeze(["LoadingEntities"]) },
+        { key: "shaders", stages: Object.freeze(["CompilingShaders"]) },
+        { key: "finishing", stages: Object.freeze(["Finishing"]) }
     ]);
 
     const els = {
@@ -94,6 +109,13 @@
         stageTimeline: document.getElementById("stageTimeline"),
         tipLabel: document.getElementById("tipLabel"),
         tipText: document.getElementById("tipText"),
+        languageSwitch: document.getElementById("languageSwitch"),
+        shaderNotice: document.getElementById("shaderNotice"),
+        shaderNoticeTitle: document.getElementById("shaderNoticeTitle"),
+        shaderNoticeText: document.getElementById("shaderNoticeText"),
+        phaseNotice: document.getElementById("phaseNotice"),
+        phaseNoticeTitle: document.getElementById("phaseNoticeTitle"),
+        phaseNoticeText: document.getElementById("phaseNoticeText"),
         backgroundA: document.getElementById("backgroundA"),
         backgroundB: document.getElementById("backgroundB"),
         backgroundVideo: document.getElementById("backgroundVideo"),
@@ -105,8 +127,11 @@
         volumeValue: document.getElementById("volumeValue"),
         audioState: document.getElementById("audioState"),
         musicToggle: document.getElementById("musicToggle"),
-        zocreControlBrand: document.getElementById("zocreControlBrand"),
-        zocreControlSubtitle: document.getElementById("zocreControlSubtitle"),
+        musicNext: document.getElementById("musicNext"),
+        musicNextLabel: document.getElementById("musicNextLabel"),
+        musicTrack: document.getElementById("musicTrack"),
+        musicTrackLabel: document.getElementById("musicTrackLabel"),
+        musicTrackRepeat: document.getElementById("musicTrackRepeat"),
         officialLinks: document.getElementById("officialLinks"),
         officialDiscordLink: document.getElementById("officialDiscordLink"),
         officialGitLink: document.getElementById("officialGitLink")
@@ -118,7 +143,10 @@
     );
 
     const state = {
-        currentStage: Stage.None,
+        stageName: null,
+        stageGroupIndex: -1,
+        overallRatio: 0,
+        lastStageSample: null,
         backgroundIndex: 0,
         activeBackgroundLayer: "A",
         tipIndex: 0,
@@ -130,6 +158,7 @@
         musicStatus: "idle",
         musicStatusDetail: "",
         activeMusicMode: "",
+        youtubeFallbackStarted: false,
         youtubePlaybackConfirmed: false,
         youtubeIndex: 0,
         youtubeErrorCount: 0,
@@ -140,9 +169,17 @@
         audioTeardownPrepared: false,
         localAudioObjectUrl: "",
         audioPlaylistLocalFiles: false,
+        nextMusicTrack: null,
+        musicTrackChanging: false,
+        musicTrackSource: "",
+        musicTrackMusic: null,
+        musicTrackLink: "",
+        musicTrackFeedbackTimer: null,
+        languageRequestId: 0,
         youtubeApiPromise: null,
         youtubePlayer: null,
         pendingLoadingUpdate: null,
+        lastLoadingUpdate: null,
         loadingFrameScheduled: false,
         officialLinkFeedbackTimer: null,
         language: INTERNAL_FALLBACK
@@ -154,14 +191,17 @@
     }
 
     function ratio(current, total) {
-        const currentNumber = Number(current);
-        const totalNumber = Number(total);
-        if (!Number.isFinite(currentNumber) || !Number.isFinite(totalNumber) || totalNumber <= 0) return null;
-        return clamp01(currentNumber / totalNumber);
+        const numeric = (value) => (typeof value === "number"
+            || (typeof value === "string" && value.trim() !== "")) ? Number(value) : NaN;
+        const currentNumber = numeric(current);
+        const totalNumber = numeric(total);
+        if (!Number.isFinite(currentNumber) || !Number.isFinite(totalNumber)
+            || totalNumber <= 0 || currentNumber < 0 || currentNumber > totalNumber) return null;
+        return currentNumber / totalNumber;
     }
 
     function percentage(value) {
-        return Math.round(clamp01(value) * 100);
+        return Math.floor(clamp01(value) * 100);
     }
 
     function normalizeLanguageCode(value, fallback) {
@@ -199,9 +239,26 @@
         });
     }
 
-    async function resolveLanguage() {
+    // Choix du joueur fait avec les drapeaux, gardé d'une connexion à l'autre.
+    const LANGUAGE_STORAGE_KEY = "zocre.loading.language";
+
+    function readStoredLanguage() {
+        try {
+            return window.localStorage.getItem(LANGUAGE_STORAGE_KEY) || "";
+        } catch (_) {
+            return "";
+        }
+    }
+
+    function storeLanguage(code) {
+        try {
+            window.localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
+        } catch (_) {}
+    }
+
+    async function resolveLanguage(preferredCode = "") {
         const fallbackCode = normalizeLanguageCode(config.fallbackLanguage, "en");
-        const requestedCode = normalizeLanguageCode(config.language, fallbackCode);
+        const requestedCode = normalizeLanguageCode(preferredCode || config.language, fallbackCode);
 
         try {
             return await loadLanguageScript(requestedCode);
@@ -238,6 +295,269 @@
     function text(path, fallback = "") {
         const value = getNested(state.language, path);
         return typeof value === "string" && value.length > 0 ? value : fallback;
+    }
+
+    // Messages du moteur : UpdateScreen les envoie déjà traduits dans la langue du jeu, sans clé de traduction.
+    // Le texte reçu est reconnu avec les modèles du client (Script/nanos-messages.js) puis réécrit dans la langue de l'écran.
+    const NUMERIC_PLACEHOLDERS = new Set(["Current", "Total", "Speed", "Count", "NumAssets", "Seconds", "NumFiles", "Size", "Max"]);
+    const ENGINE_NUMBER = "\\d(?:[\\d.,'\\s]*\\d)?(?:[\\u00a0\\u202f ]?\\p{L}{1,5})?";
+    const engineText = { catalog: undefined, detected: "", cache: new Map(), separators: new Map(), plurals: new Map() };
+
+    function escapeRegExp(value) {
+        return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function parseEngineTemplate(template) {
+        const parts = [];
+        const placeholder = /\{(\w+)\}(?:\|plural\(([^)]*)\))?/g;
+        let last = 0;
+        let match;
+
+        while ((match = placeholder.exec(template))) {
+            if (match.index > last) parts.push({ literal: template.slice(last, match.index) });
+
+            if (match[2] === undefined) {
+                parts.push({ name: match[1] });
+            } else {
+                const forms = {};
+                match[2].split(",").forEach((entry) => {
+                    const cut = entry.indexOf("=");
+                    if (cut > 0) forms[entry.slice(0, cut).trim()] = entry.slice(cut + 1).trim();
+                });
+                parts.push({ name: match[1], forms });
+            }
+
+            last = placeholder.lastIndex;
+        }
+
+        if (last < template.length) parts.push({ literal: template.slice(last) });
+        return parts;
+    }
+
+    function compileEngineTemplate(parts) {
+        const groups = [];
+        let source = "";
+        let literalLength = 0;
+
+        parts.forEach((part, index) => {
+            if (part.literal !== undefined) {
+                source += escapeRegExp(part.literal);
+                literalLength += part.literal.length;
+            } else if (part.forms) {
+                const words = [...new Set(Object.values(part.forms))].filter(Boolean).sort((a, b) => b.length - a.length);
+                source += `(${words.map(escapeRegExp).join("|")})`;
+                groups.push(part);
+            } else {
+                const isLast = index === parts.length - 1;
+                source += NUMERIC_PLACEHOLDERS.has(part.name) ? `(${ENGINE_NUMBER})` : (isLast ? "(.+)" : "(.+?)");
+                groups.push(part);
+            }
+        });
+
+        // Un modèle ne se reconnaît pas au milieu d'un mot, d'un nombre ou d'un nom de fichier.
+        const edge = (part, test) => part.literal === undefined || test.test(part.literal);
+        const before = edge(parts[0], /^[\p{L}\p{N}]/u) ? "(?<![\\p{L}\\p{N}_\\-/\\\\.])" : "";
+        const after = edge(parts[parts.length - 1], /[\p{L}\p{N}]$/u) ? "(?![\\p{L}\\p{N}_\\-/\\\\])" : "";
+        return { regex: new RegExp(before + source + after, "giu"), groups, literalLength };
+    }
+
+    function getEngineCatalog() {
+        if (engineText.catalog !== undefined) return engineText.catalog;
+        engineText.catalog = null;
+
+        const data = window.ZOCRE_NANOS_MESSAGES;
+        if (!Array.isArray(data?.langues) || !Array.isArray(data?.messages)) return null;
+
+        try {
+            const byLanguage = new Map(data.langues.map((language) => [language, []]));
+            data.messages.forEach((row) => {
+                const parsed = row.map((template) => (typeof template === "string" && template ? parseEngineTemplate(template) : null));
+                data.langues.forEach((language, column) => {
+                    if (parsed[column]) byLanguage.get(language).push({ ...compileEngineTemplate(parsed[column]), row: parsed });
+                });
+            });
+            engineText.catalog = { languages: data.langues, byLanguage };
+        } catch (error) {
+            if (config.debug) console.warn("[ZOcre Loading] Engine message catalog unavailable", error);
+        }
+
+        return engineText.catalog;
+    }
+
+    // Recherche des modèles d'une langue dans le message : les plus précis d'abord, sans chevauchement.
+    function scoreEngineLanguage(catalog, language, message) {
+        const found = [];
+        catalog.byLanguage.get(language).forEach((entry) => {
+            for (const match of message.matchAll(entry.regex)) {
+                found.push({ entry, match, start: match.index, end: match.index + match[0].length });
+            }
+        });
+
+        found.sort((a, b) => (b.entry.literalLength - a.entry.literalLength)
+            || ((b.end - b.start) - (a.end - a.start)) || (a.start - b.start));
+
+        const matches = [];
+        found.forEach((candidate) => {
+            if (matches.every((other) => candidate.end <= other.start || candidate.start >= other.end)) matches.push(candidate);
+        });
+
+        matches.sort((a, b) => a.start - b.start);
+        return { language, matches, score: matches.reduce((sum, item) => sum + item.entry.literalLength, 0) };
+    }
+
+    function detectEngineLanguage(catalog, message) {
+        if (engineText.detected) {
+            const known = scoreEngineLanguage(catalog, engineText.detected, message);
+            if (known.score > 0) return { ...known, candidates: [known.language] };
+        }
+
+        const results = catalog.languages.map((language) => scoreEngineLanguage(catalog, language, message))
+            .filter((result) => result.score > 0)
+            .sort((a, b) => b.score - a.score);
+        if (!results.length) return null;
+
+        // La langue du jeu ne change pas pendant un chargement : elle n'est retenue que si elle l'emporte nettement.
+        const best = results.filter((result) => result.score === results[0].score);
+        if ((results[1]?.score ?? 0) * 2 <= results[0].score) engineText.detected = results[0].language;
+        const chosen = best.find((result) => result.language === state.language?.code) || best[0];
+        const others = best.map((result) => result.language).filter((language) => language !== chosen.language);
+        return { ...chosen, candidates: [chosen.language, ...others] };
+    }
+
+    function getNumberSeparators(language) {
+        const cached = engineText.separators.get(language);
+        if (cached) return cached;
+
+        let separators = { group: ",", decimal: "." };
+        try {
+            const parts = new Intl.NumberFormat(language).formatToParts(12345.6);
+            separators = {
+                group: parts.find((part) => part.type === "group")?.value || "",
+                decimal: parts.find((part) => part.type === "decimal")?.value || "."
+            };
+        } catch (_) {}
+
+        engineText.separators.set(language, separators);
+        return separators;
+    }
+
+    // Certaines langues du client reprennent le texte anglais avec leurs propres séparateurs : on garde la lecture
+    // cohérente (un séparateur de milliers est toujours suivi de trois chiffres, « 44,4 » est donc une décimale).
+    function parseEngineNumber(raw, languages) {
+        const parts = /^([\d.,'\s]*\d)(\s?\p{L}*)$/u.exec(raw);
+        if (!parts) return null;
+
+        for (const language of languages) {
+            const { group, decimal } = getNumberSeparators(language);
+            const groupIsSpace = /^\s$/.test(group);
+            const [integer, fraction = "", extra] = parts[1].replace(/'/g, "").replace(/\s/g, groupIsSpace ? group : "").split(decimal);
+            const groups = group ? integer.split(group) : [integer];
+
+            if (extra !== undefined || !/^\d*$/.test(fraction)
+                || groups.some((digits, index) => !/^\d+$/.test(digits) || (index > 0 && digits.length !== 3))) continue;
+
+            return { value: Number(groups.join("") + (fraction ? `.${fraction}` : "")), decimals: fraction.length, unit: parts[2] };
+        }
+
+        return null;
+    }
+
+    function formatEngineNumber(number, language) {
+        try {
+            return new Intl.NumberFormat(language, {
+                minimumFractionDigits: number.decimals,
+                maximumFractionDigits: number.decimals
+            }).format(number.value) + number.unit;
+        } catch (_) {
+            return number.value.toFixed(number.decimals) + number.unit;
+        }
+    }
+
+    function pluralCategory(language, value) {
+        try {
+            if (!engineText.plurals.has(language)) engineText.plurals.set(language, new Intl.PluralRules(language));
+            return engineText.plurals.get(language).select(value);
+        } catch (_) {
+            return value === 1 ? "one" : "other";
+        }
+    }
+
+    function renderEngineSegment(item, sourceLanguages, targetLanguage, targetParts) {
+        const values = new Map();
+        item.entry.groups.forEach((part, index) => {
+            const raw = item.match[index + 1];
+            const value = values.get(part.name) || {};
+
+            if (part.forms) {
+                value.category = value.category
+                    || Object.keys(part.forms).find((key) => part.forms[key].toLowerCase() === raw.toLowerCase());
+            } else if (value.text === undefined) {
+                value.text = raw;
+                value.number = NUMERIC_PLACEHOLDERS.has(part.name) ? parseEngineNumber(raw, sourceLanguages) : null;
+            }
+
+            values.set(part.name, value);
+        });
+
+        let output = "";
+        for (const part of targetParts) {
+            if (part.literal !== undefined) {
+                output += part.literal;
+                continue;
+            }
+
+            const value = values.get(part.name);
+            if (part.forms) {
+                const number = value?.number?.value;
+                const category = Number.isFinite(number) ? pluralCategory(targetLanguage, number) : (value?.category || "other");
+                output += part.forms[category] ?? part.forms.other ?? "";
+                continue;
+            }
+
+            if (value?.text === undefined) return item.match[0];
+            output += value.number ? formatEngineNumber(value.number, targetLanguage) : value.text;
+        }
+
+        return output;
+    }
+
+    function translateEngineMessage(catalog, message, targetLanguage) {
+        const source = detectEngineLanguage(catalog, message);
+        if (!source || source.language === targetLanguage) return message;
+
+        const targetColumn = catalog.languages.indexOf(targetLanguage);
+        let output = "";
+        let cursor = 0;
+
+        source.matches.forEach((item) => {
+            const targetParts = item.entry.row[targetColumn];
+            output += message.slice(cursor, item.start);
+            output += targetParts ? renderEngineSegment(item, source.candidates, targetLanguage, targetParts) : item.match[0];
+            cursor = item.end;
+        });
+
+        return output + message.slice(cursor);
+    }
+
+    function localizeEngineMessage(message) {
+        const catalog = getEngineCatalog();
+        const target = state.language?.code;
+        if (typeof message !== "string" || !message.trim() || !catalog?.languages.includes(target)) return message;
+
+        const key = `${target}\u0000${message}`;
+        const cached = engineText.cache.get(key);
+        if (cached !== undefined) return cached;
+
+        let result = message;
+        try {
+            result = translateEngineMessage(catalog, message, target);
+        } catch (error) {
+            if (config.debug) console.warn("[ZOcre Loading] Engine message not translated", message, error);
+        }
+
+        if (engineText.cache.size >= 200) engineText.cache.clear();
+        engineText.cache.set(key, result);
+        return result;
     }
 
     function getConfiguredMusicVolume() {
@@ -340,13 +660,21 @@
 
         if (els.musicToggle) {
             const shouldResume = state.musicPaused
-                || (!state.musicStarted && state.musicAwaitingGesture);
+                || state.musicAwaitingGesture;
             const label = shouldResume
                 ? text("static.resumeMusicAria", "Resume music")
                 : text("static.pauseMusicAria", "Pause music");
             els.musicToggle.textContent = shouldResume ? "▶" : "Ⅱ";
             els.musicToggle.setAttribute("aria-label", label);
             els.musicToggle.title = label;
+        }
+
+        if (els.musicNext) {
+            els.musicNext.disabled = !state.nextMusicTrack || state.musicTrackChanging || state.audioTeardownPrepared;
+            const label = text("static.nextTrackAria", "Next track");
+            els.musicNext.setAttribute("aria-label", label);
+            els.musicNext.title = label;
+            if (els.musicNextLabel) els.musicNextLabel.textContent = text("static.nextTrackLabel", "Next");
         }
 
         if (els.volumeDown) {
@@ -398,7 +726,7 @@
     }
 
     function toggleMusicPause() {
-        if (!state.musicStarted && state.musicAwaitingGesture) {
+        if (state.musicAwaitingGesture) {
             resumeMusicFromGesture();
             updateMusicControls();
             return;
@@ -427,6 +755,28 @@
             toggleMusicPause();
         });
 
+        els.musicTrack?.addEventListener("click", () => {
+            void copyMusicTrackLink();
+        });
+
+        els.musicTrack?.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            event.stopPropagation();
+            void copyMusicTrackLink();
+        });
+
+        els.musicNext?.addEventListener("click", async () => {
+            if (!state.nextMusicTrack || state.musicTrackChanging || state.audioTeardownPrepared) return;
+            state.musicTrackChanging = true;
+            updateMusicControls();
+            try { await state.nextMusicTrack(); }
+            finally {
+                state.musicTrackChanging = false;
+                updateMusicControls();
+            }
+        });
+
         document.addEventListener("keydown", (event) => {
             if (config.music?.controls?.keyboard === false || event.repeat) return;
 
@@ -452,17 +802,57 @@
         const indeterminate = value === null;
         els.overallTrack.classList.toggle("is-indeterminate", indeterminate);
 
-        if (!indeterminate) {
+        if (indeterminate) {
+            els.overallBar.style.transform = "";
+        } else {
             els.overallBar.style.transform = `scaleX(${clamp01(value)})`;
         }
     }
 
-    function getCurrentDefinition(stage) {
-        return stageDefinitions.find((definition) => stage >= definition.start && stage <= definition.end) || null;
+    // Returns the NANOS stage and its place in the timeline, or null for "None" and
+    // for a stage this version does not know (a future NANOS stage).
+    function resolveStage(stageNumber, stageName) {
+        let name = null;
+
+        if (typeof stageName === "string") {
+            // A name was sent: it is authoritative, even when this version does not know it.
+            if (NANOS_STAGE_ORDER.includes(stageName)) name = stageName;
+        } else {
+            const number = Number(stageNumber);
+            if (Number.isInteger(number)) name = NANOS_STAGE_ORDER[number] || null;
+        }
+
+        if (!name || name === "None") return null;
+
+        const groupIndex = stageDefinitions.findIndex((definition) => definition.stages.includes(name));
+        if (groupIndex < 0) return null;
+
+        const stages = stageDefinitions[groupIndex].stages;
+        return { name, groupIndex, subIndex: stages.indexOf(name), subCount: stages.length };
     }
 
-    function getStageLabel(stage) {
-        const definition = getCurrentDefinition(stage);
+    // Overall progress over the whole connection: each timeline step has the same
+    // share, filled with the real NANOS ratio of the current stage. It never goes
+    // back, so the bar does not restart from 0 at every NANOS stage.
+    function computeOverallRatio(stage, stageRatio) {
+        const withinGroup = (stage.subIndex + (stageRatio ?? 0)) / stage.subCount;
+        return (stage.groupIndex + withinGroup) / stageDefinitions.length;
+    }
+
+    function formatStageSample(sample) {
+        return `${sample.name} #${sample.number} ${sample.progress}/${sample.progressTotal}`
+            + ` small ${sample.progressSmall}/${sample.progressSmallTotal}`;
+    }
+
+    // One line per stage change, written to the NANOS client log (NanosWorldCore.log,
+    // WEBUI lines): the real values NANOS sent, to check the bar against reality.
+    function traceStageChange(previous, next) {
+        const from = previous ? `${formatStageSample(previous)} -> ` : "";
+        console.info(`[ZOcre Loading][Stage] ${from}${formatStageSample(next)}`);
+    }
+
+    function getStageLabel(groupIndex) {
+        const definition = stageDefinitions[groupIndex];
         if (!definition) return text("static.initialization", "INITIALIZING").toUpperCase();
 
         const label = state.language?.stages?.[definition.key] || definition.key;
@@ -520,14 +910,6 @@
             els.tipLabel.textContent = text("static.infoLabel", "INFO");
         }
 
-        if (els.zocreControlBrand) {
-            els.zocreControlBrand.setAttribute("aria-label", text("static.controlAria", "ZOcre Control"));
-        }
-
-        if (els.zocreControlSubtitle) {
-            els.zocreControlSubtitle.textContent = text("static.controlSubtitle", "INSTALLATION · MANAGEMENT · NANOS");
-        }
-
         stageDefinitions.forEach((definition) => {
             const item = stageItems.get(definition.key);
             const label = item?.querySelector("span");
@@ -539,26 +921,26 @@
         });
     }
 
-    function updateTimeline(stage, activeRatio) {
-        stageDefinitions.forEach((definition) => {
+    function updateTimeline(groupIndex, activeRatio) {
+        stageDefinitions.forEach((definition, index) => {
             const item = stageItems.get(definition.key);
             if (!item) return;
 
             item.classList.remove("is-active", "is-done");
 
-            if (stage > definition.end) {
+            if (groupIndex > index) {
                 item.classList.add("is-done");
                 item.removeAttribute("data-progress");
                 return;
             }
 
-            if (stage >= definition.start && stage <= definition.end) {
+            if (groupIndex === index) {
                 item.classList.add("is-active");
 
                 if (activeRatio !== null) {
                     item.dataset.progress = `${percentage(activeRatio)}%`;
                 } else {
-                    item.removeAttribute("data-progress");
+                    item.dataset.progress = "…";
                 }
 
                 return;
@@ -575,29 +957,57 @@
         progressSmallTotal,
         progress,
         progressTotal,
-        currentStage
+        currentStage,
+        currentStageName
     ) {
-        const parsedStage = Number(currentStage);
-        const stage = Number.isFinite(parsedStage) ? parsedStage : Stage.None;
-        const mainRatio = ratio(progress, progressTotal);
+        const stage = resolveStage(currentStage, currentStageName);
+        const stageRatio = ratio(progress, progressTotal);
         const smallRatio = ratio(progressSmall, progressSmallTotal);
 
-        state.currentStage = stage;
+        if (stage) {
+            const sample = {
+                name: stage.name,
+                number: currentStage,
+                progress,
+                progressTotal,
+                progressSmall,
+                progressSmallTotal
+            };
 
-        if (stage >= Stage.Finishing) {
+            if (stage.name !== state.stageName) {
+                traceStageChange(state.lastStageSample, sample);
+            }
+
+            // Forward: the bar never goes back. If NANOS returns to an earlier stage
+            // (a new attempt), the bar follows it so that bar and timeline agree.
+            const overall = computeOverallRatio(stage, stageRatio);
+            const movedBack = state.stageName !== null
+                && NANOS_STAGE_ORDER.indexOf(stage.name) < NANOS_STAGE_ORDER.indexOf(state.stageName);
+
+            state.lastStageSample = sample;
+            state.stageName = stage.name;
+            state.stageGroupIndex = stage.groupIndex;
+            state.overallRatio = movedBack ? overall : Math.max(state.overallRatio, overall);
+        }
+
+        if (state.stageName === "Finishing") {
             prepareAudioForUnload();
         }
 
-        els.stageName.textContent = getStageLabel(stage);
-        els.primaryMessage.textContent = message || text("static.primaryFallback", "Preparing your session…");
-        els.secondaryMessage.textContent = messageSecondary || text("static.secondaryFallback", "Loading the NANOS environment…");
-        els.overallPercent.textContent = mainRatio === null ? "—" : `${percentage(mainRatio)}%`;
+        const started = state.stageGroupIndex >= 0;
+
+        els.stageName.textContent = getStageLabel(state.stageGroupIndex);
+        els.primaryMessage.textContent = localizeEngineMessage(message) || text("static.primaryFallback", "Preparing your session…");
+        els.secondaryMessage.textContent = localizeEngineMessage(messageSecondary)
+            || text("static.secondaryFallback", "Loading the NANOS environment…");
+        els.overallPercent.textContent = started ? `${percentage(state.overallRatio)}%` : "—";
         els.subprogressPercent.textContent = smallRatio === null ? "" : `${percentage(smallRatio)}%`;
 
-        setProgress(mainRatio);
-        updateTimeline(stage, mainRatio);
+        setProgress(started && (state.overallRatio > 0 || stageRatio !== null) ? state.overallRatio : null);
+        updateTimeline(state.stageGroupIndex, stage ? stageRatio : null);
 
-        document.body.dataset.stage = String(stage);
+        document.body.dataset.stage = state.stageName || "None";
+        updateShaderNotice();
 
         if (config.debug) {
             console.debug("[ZOcre Loading] UpdateScreen", {
@@ -607,7 +1017,8 @@
                 progressSmallTotal,
                 progress,
                 progressTotal,
-                currentStage: stage
+                currentStage,
+                currentStageName
             });
         }
     }
@@ -622,7 +1033,10 @@
             state.loadingFrameScheduled = false;
             const pending = state.pendingLoadingUpdate;
             state.pendingLoadingUpdate = null;
-            if (pending) updateLoadingScreen(...pending);
+            if (pending) {
+                state.lastLoadingUpdate = pending;
+                updateLoadingScreen(...pending);
+            }
         });
     }
 
@@ -781,22 +1195,74 @@
             return;
         }
 
-        const tips = resolveTips();
-        if (tips.length === 0) return;
+        showCurrentTip();
 
-        els.tipText.textContent = tips[0];
-
-        if (tips.length === 1) return;
-
+        // Astuces relues à chaque tour : elles suivent la langue choisie avec les drapeaux.
         window.setInterval(() => {
-            state.tipIndex = (state.tipIndex + 1) % tips.length;
+            const count = resolveTips().length;
+            if (count < 2) return;
+            state.tipIndex = (state.tipIndex + 1) % count;
             els.tipText.classList.add("is-changing");
 
             window.setTimeout(() => {
-                els.tipText.textContent = tips[state.tipIndex];
+                showCurrentTip();
                 els.tipText.classList.remove("is-changing");
             }, 160);
         }, Math.max(3500, Number(config.interface?.tipIntervalMs) || 9000));
+    }
+
+    function showCurrentTip() {
+        if (config.interface?.showTips === false || !els.tipText) return;
+        const tips = resolveTips();
+        if (tips.length > 0) els.tipText.textContent = tips[state.tipIndex % tips.length];
+    }
+
+    function updateLanguageSwitch() {
+        if (!els.languageSwitch) return;
+        els.languageSwitch.setAttribute("aria-label", text("static.languageAria", "Loading screen language"));
+        els.languageSwitch.querySelectorAll("[data-language]").forEach((button) => {
+            const active = button.dataset.language === state.language.code;
+            button.classList.toggle("is-active", active);
+            button.setAttribute("aria-pressed", String(active));
+        });
+    }
+
+    async function switchLanguage(code) {
+        const requested = normalizeLanguageCode(code, "");
+        if (!requested) return;
+
+        // Deux clics rapides : seul le dernier choix s'applique, quel que soit l'ordre d'arrivée des fichiers de langue.
+        const requestId = ++state.languageRequestId;
+        if (requested === state.language.code) return;
+        let pack;
+        try {
+            pack = await loadLanguageScript(requested);
+        } catch (error) {
+            if (config.debug) console.warn("[ZOcre Loading] Language switch failed", requested, error);
+            return;
+        }
+        if (requestId !== state.languageRequestId) return;
+        state.language = pack;
+
+        storeLanguage(requested);
+        applyStaticLanguage();
+        applyLoadingScreenInfo();
+        applyNotices();
+        updateMusicControls();
+        showCurrentTip();
+        refreshMusicTrackLabel();
+        // applyStaticLanguage remet les textes d'attente : la dernière étape reçue de NANOS est réaffichée.
+        if (state.lastLoadingUpdate) updateLoadingScreen(...state.lastLoadingUpdate);
+        updateLanguageSwitch();
+    }
+
+    function bindLanguageSwitch() {
+        if (!els.languageSwitch) return;
+        els.languageSwitch.addEventListener("click", (event) => {
+            const button = event.target.closest("[data-language]");
+            if (button) void switchLanguage(button.dataset.language);
+        });
+        updateLanguageSwitch();
     }
 
     function stopBuiltInMenuMusic() {
@@ -863,7 +1329,7 @@
         }
 
         const lower = raw.toLowerCase();
-        if (!lower.endsWith(".ogg") && !lower.endsWith(".webm")) {
+        if (!lower.endsWith(".ogg") && !lower.endsWith(".webm") && !lower.endsWith(".mp3")) {
             return "";
         }
 
@@ -873,6 +1339,7 @@
     function getLocalAudioMime(path) {
         const lower = String(path || "").toLowerCase();
         if (lower.endsWith(".ogg")) return "audio/ogg";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
         if (lower.endsWith(".webm")) return "audio/webm";
         return "";
     }
@@ -897,6 +1364,10 @@
             setAudioStatus("error", "local-audio-path-invalid", "error");
             return "";
         }
+
+        // A local page plays the packaged file directly; the browser reads its type
+        // from the .ogg / .webm / .mp3 extension.
+        if (IS_LOCAL_FILE_PAGE) return path;
 
         try {
             const response = await fetch(path, {
@@ -923,6 +1394,75 @@
         }
     }
 
+    // Le titre défile : il est écrit deux fois (libellé et répétition).
+    function setMusicTrackText(value, withIcon = false) {
+        [els.musicTrackLabel, els.musicTrackRepeat].forEach((node) => {
+            node.textContent = value;
+            if (!withIcon) return;
+            const icon = document.createElement("img");
+            icon.className = "audio-track-youtube";
+            icon.src = "assets/branding/youtube-icon.svg";
+            icon.alt = "";
+            node.append(" ", icon);
+        });
+    }
+
+    // Lien de la chaîne de l'artiste (trackMetadata.link) : HTTPS seulement.
+    function parseHttpsLink(value) {
+        if (typeof value !== "string" || !value.trim()) return "";
+        try {
+            const url = new URL(value.trim());
+            return url.protocol === "https:" ? url.href : "";
+        } catch (_) {
+            return "";
+        }
+    }
+
+    function updateMusicTrackLabel(source, music) {
+        if (!els.musicTrack || !els.musicTrackLabel || !els.musicTrackRepeat) return;
+        state.musicTrackSource = source;
+        state.musicTrackMusic = music;
+        const metadata = music?.trackMetadata?.[source];
+        const title = typeof metadata?.title === "string" ? metadata.title.trim() : "";
+        const artist = typeof metadata?.artist === "string" ? metadata.artist.trim() : "";
+        const label = title ? title + (artist ? " — " + artist : "") : "";
+        const link = label ? parseHttpsLink(metadata?.link) : "";
+        state.musicTrackLink = link;
+
+        // Le moteur n'ouvre aucun navigateur depuis l'écran de chargement : un clic copie le lien (comme Discord).
+        setMusicTrackText(label, Boolean(link));
+
+        const hint = text("static.musicChannelHint", "Click to copy the artist's YouTube channel link");
+        els.musicTrack.title = link ? `${label} — ${hint}` : label;
+        els.musicTrack.classList.toggle("has-link", Boolean(link));
+        if (link) {
+            els.musicTrack.setAttribute("role", "button");
+            els.musicTrack.setAttribute("aria-label", `${label} — ${hint}`);
+            els.musicTrack.tabIndex = 0;
+        } else {
+            els.musicTrack.removeAttribute("role");
+            els.musicTrack.removeAttribute("aria-label");
+            els.musicTrack.removeAttribute("tabindex");
+        }
+        els.musicTrack.hidden = !label;
+    }
+
+    function refreshMusicTrackLabel() {
+        if (state.musicTrackSource) updateMusicTrackLabel(state.musicTrackSource, state.musicTrackMusic);
+    }
+
+    async function copyMusicTrackLink() {
+        const link = state.musicTrackLink;
+        if (!link) return;
+        const copied = await copyTextToClipboard(link);
+        const message = copied
+            ? text("static.musicChannelCopiedLabel", "YouTube channel link copied")
+            : text("static.officialLinkCopyFailedLabel", "Copy failed");
+        setMusicTrackText(message);
+        window.clearTimeout(state.musicTrackFeedbackTimer);
+        state.musicTrackFeedbackTimer = window.setTimeout(refreshMusicTrackLabel, 1600);
+    }
+
     async function playConfiguredTrack(tracks, music, localFiles = false) {
         if (!els.loadingMusic || tracks.length === 0) return false;
 
@@ -934,15 +1474,20 @@
             if (!objectUrl) return false;
 
             revokeLocalAudioObjectUrl();
-            state.localAudioObjectUrl = objectUrl;
+            state.localAudioObjectUrl = objectUrl.startsWith("blob:") ? objectUrl : "";
             playbackSource = objectUrl;
         } else {
             revokeLocalAudioObjectUrl();
         }
 
         els.loadingMusic.src = playbackSource;
+        updateMusicTrackLabel(configuredSource, music);
         els.loadingMusic.volume = state.musicVolume;
         els.loadingMusic.loop = tracks.length === 1 && music.loopPlaylist !== false;
+        if (state.musicPaused) {
+            els.loadingMusic.pause?.();
+            return true;
+        }
 
         try {
             const result = els.loadingMusic.play?.();
@@ -968,19 +1513,33 @@
             : [];
         if (!els.loadingMusic || sources.length === 0) return false;
 
-        function buildPlaylistOrder() {
+        const firstTrackKey = "zocre-loading:last-first-track";
+        const shuffleTracks = music.shuffle === true && sources.length > 1;
+        let lastFirstTrack = null;
+        if (shuffleTracks) {
+            try {
+                lastFirstTrack = window.localStorage.getItem(firstTrackKey);
+            } catch (_) {}
+        }
+
+        function buildPlaylistOrder(previousFirst = null) {
             const order = sources.map((_, index) => index);
-            if (music.shuffle !== true || order.length < 2) return order;
+            if (!shuffleTracks) return order;
 
             for (let index = order.length - 1; index > 0; index -= 1) {
                 const target = Math.floor(Math.random() * (index + 1));
                 [order[index], order[target]] = [order[target], order[index]];
             }
 
+            if (sources[order[0]] === previousFirst) {
+                const replacement = 1 + Math.floor(Math.random() * (order.length - 1));
+                [order[0], order[replacement]] = [order[replacement], order[0]];
+            }
             return order;
         }
 
-        let order = buildPlaylistOrder();
+        let order = buildPlaylistOrder(lastFirstTrack);
+        let firstTrackStarted = false;
         let position = 0;
         let consecutiveFailures = 0;
 
@@ -1021,8 +1580,25 @@
             return playCurrentSource();
         }
 
+        state.nextMusicTrack = () => {
+            if (!advanceSource(true)) return false;
+            consecutiveFailures = 0;
+            return playCurrentSource();
+        };
+        updateMusicControls();
+
         els.loadingMusic.addEventListener("playing", () => {
             consecutiveFailures = 0;
+            if (shuffleTracks && !firstTrackStarted) {
+                firstTrackStarted = true;
+                const firstTrack = sources[state.musicIndex];
+                try {
+                    window.localStorage.setItem(firstTrackKey, firstTrack);
+                } catch (_) {}
+                if (config.debug && localFiles) {
+                    console.info("[ZOcre Loading][Audio] first track", firstTrack);
+                }
+            }
             markMusicStarted("audio");
             stopBuiltInMenuMusic();
         });
@@ -1151,8 +1727,26 @@
         return state.youtubeApiPromise;
     }
 
+    // When YouTube cannot play, the configured local files, then the direct HTTPS
+    // URLs, take over once; without any, the reason is shown as an audio error.
     function startYouTubeFallback(music, reason = "youtube-unavailable") {
-        if (state.youtubePlaybackConfirmed) return;
+        if (state.youtubePlaybackConfirmed || state.youtubeFallbackStarted) return;
+        state.youtubeFallbackStarted = true;
+
+        if (state.youtubeFallbackTimer) {
+            window.clearTimeout(state.youtubeFallbackTimer);
+            state.youtubeFallbackTimer = null;
+        }
+
+        if (state.youtubePlayer?.destroy) {
+            try { state.youtubePlayer.destroy(); } catch (_) {}
+            state.youtubePlayer = null;
+        }
+
+        setAudioStatus("fallback", reason, "warning");
+        if (startAudioPlaylist(music.files, music, true)) return;
+        if (startAudioPlaylist(music.urls, music, false)) return;
+
         setAudioStatus("error", reason, "error");
     }
 
@@ -1164,8 +1758,15 @@
 
         state.activeMusicMode = "youtube";
         state.youtubePlaybackConfirmed = false;
+        state.youtubeFallbackStarted = false;
         state.youtubeIndex = 0;
         state.youtubeErrorCount = 0;
+
+        if (IS_LOCAL_FILE_PAGE) {
+            startYouTubeFallback(music, "youtube-needs-web-origin");
+            return true;
+        }
+
         setAudioStatus("idle", "youtube-api-loading");
 
         try {
@@ -1441,19 +2042,53 @@
         if (els.officialGitLink) els.officialGitLink.hidden = !githubBound;
     }
 
+    // Config text: one string, or one string per language code; empty means "use the language file".
+    function configuredText(value) {
+        if (typeof value === "string") return value;
+        if (!value || typeof value !== "object") return "";
+        return value[state.language.code] || value[config.fallbackLanguage] || "";
+    }
+
+    // The shader notice is shown only while NANOS reports the shader compilation stage.
+    function updateShaderNotice() {
+        if (!els.shaderNotice) return;
+        els.shaderNotice.hidden = config.notices?.shaders?.show === false
+            || state.stageName !== "CompilingShaders";
+    }
+
+    function applyNotices() {
+        const notices = config.notices || {};
+        const shaders = notices.shaders || {};
+        const phase = notices.phase || {};
+        const game = notices.gameName || config.brand?.fallbackServerName || "";
+        const phaseName = configuredText(phase.name) || text("notices.phaseName", INTERNAL_FALLBACK.notices.phaseName);
+        const fill = (message) => message.replace(/\{game\}/g, () => game).replace(/\{phase\}/g, () => phaseName);
+        const pick = (value, key) => fill(configuredText(value) || text(`notices.${key}`, INTERNAL_FALLBACK.notices[key]));
+
+        if (els.shaderNotice) {
+            updateShaderNotice();
+            els.shaderNoticeTitle.textContent = pick(shaders.title, "shadersTitle");
+            els.shaderNoticeText.textContent = pick(shaders.text, "shadersText");
+        }
+
+        if (els.phaseNotice) {
+            els.phaseNotice.hidden = phase.show !== true;
+            els.phaseNoticeTitle.textContent = pick(phase.title, "phaseTitle");
+            els.phaseNoticeText.textContent = pick(phase.text, "phaseText");
+        }
+    }
+
     function applyInterfaceOptions() {
         if (config.interface?.showTimeline === false) {
             els.stageTimeline.hidden = true;
         }
-
-        if (config.brand?.showZOcreControlBranding === false && els.zocreControlBrand) {
-            els.zocreControlBrand.hidden = true;
-        }
     }
 
     async function bootstrap() {
-        state.language = await resolveLanguage();
+        state.language = await resolveLanguage(readStoredLanguage());
         applyStaticLanguage();
+        bindLanguageSwitch();
+        applyNotices();
         applyTheme();
         configureBackground();
         rotateTips();
@@ -1472,7 +2107,8 @@
                 100,
                 62,
                 100,
-                Stage.LoadingAssets
+                NANOS_STAGE_ORDER.indexOf("LoadingAssets"),
+                "LoadingAssets"
             );
         }
     }

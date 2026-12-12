@@ -26,14 +26,17 @@ window.ZOCRE_LOADING_LANGUAGES.en = Object.freeze({
         officialLinkCopiedLabel: "Link copied",
         officialLinkCopyFailedLabel: "Copy failed",
         infoLabel: "INFO",
-        controlAria: "ZOcre Control",
-        controlSubtitle: "INSTALLATION · MANAGEMENT · NANOS",
         productSubtitle: "FRAMEWORK · NANOS",
         musicControlsAria: "Music controls",
         volumeDownAria: "Decrease volume",
         volumeUpAria: "Increase volume",
         pauseMusicAria: "Pause music",
         resumeMusicAria: "Resume music",
+        nextTrackLabel: "Next",
+        nextTrackAria: "Next track",
+        languageAria: "Loading screen language",
+        musicChannelHint: "Click to copy the artist's YouTube channel link",
+        musicChannelCopiedLabel: "YouTube channel link copied",
         musicStateIdle: "READY",
         musicStatePlaying: "PLAYING",
         musicStatePaused: "PAUSED",
@@ -62,5 +65,14 @@ window.ZOCRE_LOADING_LANGUAGES.en = Object.freeze({
     preview: {
         primary: "Loading assets",
         secondary: "Preparing the environment"
+    },
+
+    // Messages above and below the progress bar; can be replaced in Config/config.js (notices).
+    notices: {
+        shadersTitle: "Shader Compilation",
+        shadersText: "The shaders are currently being compiled to improve performance: when you first launch the game or after a game or graphics driver update, this process may take several minutes. Please be patient and do not close the game.",
+        phaseName: "Alpha",
+        phaseTitle: "{phase} version",
+        phaseText: "The game is still in development: bugs may occur. Thank you for your patience."
     }
 });

@@ -2,14 +2,14 @@
 
 Copyright © 2026 Gosse Nicolas (Boubeur). All Rights Reserved.
 
-**Package:** `ncore-loading-screen`  
+**Package:** `zocre-loading-screen`  
 **License:** ZOcre Proprietary Package License 1.1
 
 ## Français
 
 ### 1. Licence accordée
 
-Sous réserve du respect de la présente licence, toute personne ou entité ayant obtenu légalement `ncore-loading-screen` depuis un canal officiel ZOcre autorisé reçoit un droit personnel, non exclusif, non transférable et non sous-licenciable d'utiliser le package.
+Sous réserve du respect de la présente licence, toute personne ou entité ayant obtenu légalement `zocre-loading-screen` depuis un canal officiel ZOcre autorisé reçoit un droit personnel, non exclusif, non transférable et non sous-licenciable d'utiliser le package.
 
 L'utilisateur autorisé peut :
 
@@ -97,7 +97,7 @@ La présente licence est régie par le droit français, sous réserve des règle
 
 ### 1. License grant
 
-Subject to compliance with this license, any person or entity that lawfully obtains `ncore-loading-screen` from an authorized official ZOcre distribution channel receives a personal, non-exclusive, non-transferable and non-sublicensable right to use the package.
+Subject to compliance with this license, any person or entity that lawfully obtains `zocre-loading-screen` from an authorized official ZOcre distribution channel receives a personal, non-exclusive, non-transferable and non-sublicensable right to use the package.
 
 The authorized user may:
 

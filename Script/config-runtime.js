@@ -14,8 +14,7 @@
 
         brand: {
             fallbackServerName: "ZOcre",
-            showServerDescription: true,
-            showZOcreControlBranding: true
+            showServerDescription: true
         },
 
         officialLinks: {
@@ -76,6 +75,12 @@
             showTimeline: true,
             showTips: true,
             tipIntervalMs: 9000
+        },
+
+        notices: {
+            gameName: "",
+            shaders: { show: true, title: "", text: "" },
+            phase: { show: false, name: "", text: "" }
         },
 
         customTips: [],
@@ -181,6 +186,49 @@
         return result;
     }
 
+    // Track line under the music controls: { "assets/media/x.ogg": { title, artist, link } }.
+    // An entry without a title is ignored; the link must be HTTPS.
+    function trackMetadata(value) {
+        if (!isPlainObject(value)) return {};
+
+        const result = {};
+        for (const [source, entry] of Object.entries(value).slice(0, 64)) {
+            const key = string(source, "", 2048);
+            if (!key || !isPlainObject(entry)) continue;
+            const title = string(entry.title, "", 120);
+            if (!title) continue;
+            result[key] = {
+                title,
+                artist: string(entry.artist, "", 120),
+                link: httpsUrl(entry.link, "")
+            };
+        }
+        return result;
+    }
+
+    // A notice text is either one string or one string per language code ({ fr: "…", en: "…" }).
+    function localizedText(value, maxLength) {
+        if (!isPlainObject(value)) return string(value, "", maxLength);
+
+        const result = {};
+        for (const [code, entry] of Object.entries(value)) {
+            const key = language(code, "");
+            const normalized = string(entry, "", maxLength);
+            if (key && normalized) result[key] = normalized;
+        }
+        return result;
+    }
+
+    function notice(value, showByDefault) {
+        const source = isPlainObject(value) ? value : {};
+        return {
+            show: bool(source.show, showByDefault),
+            title: localizedText(source.title, 120),
+            name: localizedText(source.name, 40),
+            text: localizedText(source.text, 600)
+        };
+    }
+
     function normalize(candidate) {
         const normalized = merge(FALLBACK_CONFIG, candidate);
 
@@ -191,7 +239,6 @@
         normalized.brand = normalized.brand || {};
         normalized.brand.fallbackServerName = string(normalized.brand.fallbackServerName, "ZOcre", 96);
         normalized.brand.showServerDescription = bool(normalized.brand.showServerDescription, true);
-        normalized.brand.showZOcreControlBranding = bool(normalized.brand.showZOcreControlBranding, true);
 
         normalized.officialLinks = normalized.officialLinks || {};
         normalized.officialLinks.discordUrl = httpsUrl(normalized.officialLinks.discordUrl, "");
@@ -244,6 +291,7 @@
         normalized.music.shuffle = bool(normalized.music.shuffle, false);
         normalized.music.files = stringArray(normalized.music.files, [], 64, 512);
         normalized.music.urls = stringArray(normalized.music.urls, [], 64, 2048);
+        normalized.music.trackMetadata = trackMetadata(normalized.music.trackMetadata);
 
         normalized.music.controls = normalized.music.controls || {};
         normalized.music.controls.show = bool(normalized.music.controls.show, true);
@@ -288,6 +336,13 @@
             2000,
             120000
         );
+
+        const notices = isPlainObject(normalized.notices) ? normalized.notices : {};
+        normalized.notices = {
+            gameName: string(notices.gameName, "", 96),
+            shaders: notice(notices.shaders, true),
+            phase: notice(notices.phase, false)
+        };
 
         normalized.customTips = stringArray(normalized.customTips, [], 64, 320);
         normalized.debug = bool(normalized.debug, false);

@@ -2,7 +2,7 @@
 
 Copyright © 2026 Gosse Nicolas (Boubeur). All Rights Reserved.
 
-**Package:** `ncore-loading-screen`  
+**Package:** `zocre-loading-screen`  
 **License:** ZOcre Proprietary Package License 1.1
 
 ## Français

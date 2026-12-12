@@ -1,0 +1,10 @@
+ZOcre Loading Screen - musiques livrées
+
+Horizon Z (assets/media/horizon-z.ogg)
+Always (assets/media/always.mp3)
+Minuit (assets/media/minuit.mp3)
+52 sT (assets/media/52-st.mp3)
+
+Artiste : Nolic - https://www.youtube.com/channel/UCz2Jmprabs7v08UmUU0csww/videos
+Pistes fournies par le propriétaire de ZOcre pour l'écran de chargement.
+Tous droits réservés. Ces pistes ne sont pas couvertes par la licence du code.
